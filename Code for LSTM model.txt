@@ -1,0 +1,81 @@
+# Load necessary libraries
+library(keras)
+library(GA)
+
+# Set the working directory and load the data
+path <- "D:\\Education\\postdoc-Tongji-China\\papers\\Journals\\Arctic isotopes"
+setwd(path)
+data <- read.csv("REYKJAVIK.csv")
+
+
+# Define the LSTM model function
+create_lstm_model <- function(hidden_neurons, x, y) {
+model <- keras_model_sequential() %>%
+layer_lstm(units = hidden_neurons, input_shape = dim(x)[2:3]) %>%
+layer_dense(units = 1)
+
+model %>% compile(
+loss = 'mean_squared_error',
+optimizer = optimizer_rmsprop()
+)
+
+model %>% fit(x, y, epochs = 100, batch_size = 1, verbose = 0)
+
+return(model)
+}
+
+# Define the LOOCV function for LSTM
+loocv_lstm <- function(x, y, create_model_func, hidden_neurons) {
+loocv_errors <- numeric(length(y))
+
+for (i in 1:length(y)) {
+# Leave one out
+x_train_loocv <- x[-i,, drop = FALSE]
+y_train_loocv <- y[-i, drop = FALSE]
+x_test_loocv <- x[i,, drop = FALSE]
+y_test_loocv <- y[i, drop = FALSE]
+
+# Train the LSTM model
+model_loocv <- create_model_func(hidden_neurons, x_train_loocv, y_train_loocv)
+
+# Predict the left out sample
+prediction <- model_loocv %>% predict(x_test_loocv)
+
+# Calculate the error for the left out sample
+loocv_errors[i] <- (y_test_loocv - prediction)^2
+}
+
+# Return the mean of the LOOCV errors
+mean(loocv_errors)
+}
+
+# Define the fitness function for the genetic algorithm
+fitness_function_lstm <- function(chromosome, x, y) {
+hidden_neurons <- chromosome[1]
+loocv_error <- loocv_lstm(x, y, create_lstm_model, hidden_neurons)
+return(1 / loocv_error)  # Inverse of mean squared error for optimization
+}
+
+# Run the genetic algorithm with the updated fitness function for LSTM
+ga_result_lstm <- ga(
+type = "real-valued",
+fitness = function(chromosome) fitness_function_lstm(chromosome, X_rnn, Y_rnn),
+lower = c(5),   # Lower bounds for the parameters
+upper = c(50),  # Upper bounds for the parameters
+popSize = 50,   # Population size
+maxiter = 100,  # Number of iterations
+run = 50        # Number of runs
+)
+
+# Extract the best solution for LSTM
+best_solution_lstm <- ga_result_lstm@solution[which.min(ga_result_lstm@fitness), ]
+
+# Train the final LSTM model with the best architecture
+final_model_lstm <- create_lstm_model(best_solution_lstm[1], X_rnn, Y_rnn)
+
+# Evaluate the final LSTM model on the test set
+predictions_lstm <- final_model_lstm %>% predict(X_rnn)
+
+# Calculate the test loss for LSTM
+test_loss_lstm <- mean((Y_rnn - predictions_lstm)^2)
+cat("Test Loss for LSTM:", test_loss_lstm, "\n")

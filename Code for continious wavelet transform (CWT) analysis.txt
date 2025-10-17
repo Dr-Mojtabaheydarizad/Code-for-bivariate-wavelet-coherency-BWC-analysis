@@ -1,0 +1,44 @@
+#Install the required packages
+install.packages("biwavelet")
+install.packages("readr")
+
+# load the biwavelet package
+library(biwavelet)
+library(readr)
+
+# Load data
+path <- "C:\\Education\\Education\\postdoc-Tongji-China\\papers\\PNAS\\PNAS-1\\Data-storage\\New folder (3)"
+setwd("C:\\Education\\Education\\postdoc-Tongji-China\\papers\\PNAS\\PNAS-1\\Data-storage\\New folder (3)")
+
+z <- read_csv("C:\\Education\\Education\\postdoc-Tongji-China\\papers\\PNAS\\PNAS-1\\Data-storage\\New folder (3)\\REYKJAVIK.csv")
+t <- 2:443
+x <- z$REYKJAVIK
+
+# Format data as n x 2 matrix
+x <- cbind(t, x)
+
+# perform a CWT on the signal
+cwt.res <- wt(x)
+
+# plot the CWT coefficients
+plot(cwt.res)
+#print(cwt.res)
+
+# Plot wavelet coherence and make room to the right for the color bar
+# Note: plot function can be used instead of plot.vectorwavelet
+old.par <- par(no.readonly=TRUE)
+res <- 300
+width <- 6
+height <- 6
+file_path <- "C:\\Education\\Education\\my_plot.png"
+png(file_path, width = width * res, height = height * res, res = res)
+par(oma = c(0, 0, 0, 1), mar = c(5, 4, 4, 5) + 0.1, pin = c(3,3))
+plot.biwavelet(cwt.res, plot.cb = TRUE, main = "Plot partial wavelet coherence")
+par(old.par)
+dev.off()
+
+# estimate the power spectrum of the time series x
+sp <- spectrum(x)
+
+# plot the power spectrum on a linear scale
+plot(sp, log = "no")

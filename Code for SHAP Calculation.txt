@@ -1,0 +1,84 @@
+# Import necessary libraries
+import pandas as pd
+import numpy as np
+import shap
+import matplotlib.pyplot as plt
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import train_test_split
+
+# Step 1: Read the data
+file_path = r"D:\Education\REYKJAVIK.csv"
+data = pd.read_csv(file_path)
+
+# Step 2: Prepare the data for SHAP calculation
+features = data[['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14', 'A15']]
+target = data['B']
+
+# Split the data into training and testing sets
+X_train, X_test, y_train, y_test = train_test_split(features, target, test_size=0.2, random_state=42)
+
+# Step 3: Train a model
+model = RandomForestRegressor(n_estimators=100, random_state=42)
+model.fit(X_train, y_train)
+
+# Step 4: Calculate SHAP values
+# Initialize the SHAP explainer
+explainer = shap.TreeExplainer(model)
+
+# Calculate SHAP values for the test set
+shap_values = explainer.shap_values(X_test)
+
+# Create a DataFrame to store the SHAP values
+shap_df = pd.DataFrame(np.mean(np.abs(shap_values), axis=0), index=features.columns, columns=['SHAP'])
+shap_df = shap_df.sort_values(by='SHAP', ascending=False)
+
+# Add SHAP values to the original data (optional, for visualizations)
+data['SHAP'] = shap_df['SHAP'].reindex(features.columns).values
+
+# Step 5: Set up visualization
+stations = ["Barrow", "Alert", "Amderma", "Chersky", "Rovaniemi", "Danmarkshavn", "Ny-Alesund", "Reykjavik"]
+color_turquoise = '#40E0D0'  # Turquoise color
+
+# Create subplots
+fig, axes = plt.subplots(nrows=4, ncols=2, figsize=(20, 20))
+title_fontsize = 16
+label_fontsize = 12
+
+# Flatten the axes for easier iteration
+axes = axes.flatten()
+
+# Step 6: Generate plots for each station
+for i, station in enumerate(stations):
+    ax = axes[i]
+    
+    # Extract data for the current station
+    if station not in data.columns:
+        continue  # Skip stations not found in the dataset
+    station_data = data[['Arctic marine region', 'Method', station]]
+    pivoted_data = station_data.pivot(index='Arctic marine region', columns='Method', values=station)
+
+    # Filter only "SHAP" and plot it
+    if 'SHAP' not in pivoted_data.columns:
+        continue  # Skip if "SHAP" is not found in the method column
+    pivoted_data['SHAP'].plot(kind='barh', ax=ax, width=0.7, alpha=0.85, color=color_turquoise, legend=False)
+
+    # Add titles and labels
+    ax.set_title(f'Fractional Importance - {station}', fontsize=title_fontsize)
+    ax.set_xlabel('Importance rate (%)', fontsize=label_fontsize, fontweight='bold')
+    ax.set_ylabel('Arctic Marine Region', fontsize=label_fontsize, fontweight='bold')
+    ax.set_xlim(0, 25)  # Set x-axis limit
+    ax.set_facecolor('none')  # Remove subplot background
+    ax.grid(False)
+
+# Remove unused subplots
+for j in range(len(stations), len(axes)):
+    fig.delaxes(axes[j])
+
+# Adjust layout and save the figure
+plt.tight_layout()
+output_path = r"D:\Education\Combined_Fractional_Importance.png"
+plt.savefig(output_path, dpi=300)
+plt.close(fig)
+
+# Output the path to confirm saving
+print(f"Figure saved at: {output_path}")

@@ -1,0 +1,50 @@
+# Load necessary library
+library(readr)
+
+#Define the path to data file
+path <- "D:\\Education\\postdoc-Tongji-China\\papers\\Journals\\Arctic isotopes"
+
+# Set the working directory to the path
+setwd(path)
+
+# Load the data from a CSV file named 'EMA.csv'
+data <- read_csv("EMA.csv")
+
+# Extract the outputs of the three deep learning models from the data
+DNN_output <- data$DNN
+LSTM_output <- data$LSTM
+RNN_output <- data$RNN
+
+# Combine the model outputs into a matrix
+model_outputs <- cbind(DNN_output, LSTM_output, RNN_output)
+
+# Calculate entropy weights for each model's output
+entropy_weights <- function(outputs) {
+# Ensure all outputs are positive and non-zero
+outputs[outputs <= 0] <- .Machine$double.eps
+
+# Calculate the Shannon entropy for each model's output
+entropy <- -colSums(outputs * log(outputs))
+
+# Convert entropy to weights
+weights <- exp(-entropy) / sum(exp(-entropy))
+
+return(weights)
+}
+
+# Apply the entropy weights function to the model outputs
+weights <- entropy_weights(model_outputs)
+
+# Perform model averaging using the entropy weights
+model_averaging <- function(weights, outputs) {
+# Calculate the weighted average of the models' outputs
+averaged_output <- outputs %*% weights
+
+return(averaged_output)
+}
+
+# Apply the model averaging function to the weights and model outputs
+averaged_model_result <- model_averaging(weights, model_outputs)
+
+# Print the averaged model result
+cat("Averaged model result:", averaged_model_result, "\n")

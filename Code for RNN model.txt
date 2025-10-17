@@ -1,0 +1,80 @@
+# Load necessary libraries
+library(rnn)
+library(GA)
+
+## Data loading and preparation 
+path <- "D:\\Education\\postdoc-Tongji-China\\papers\\Journals\\Arctic isotopes"
+setwd(path)
+data <- read_csv("REYKJAVIK.csv")
+## Split data into training and testing sets
+set.seed(123)  # Set random seed for reproducibility
+split_index <- sample(1:nrow(data), size = 0.7 * nrow(data)) 
+
+train_data <- data[split_index, ]
+test_data <- data[-split_index, ]
+
+
+# Define the RNN model function
+create_rnn_model <- function(hidden_neurons, x, y) {
+model <- trainr(Y = y, X = x,
+hidden_dim = hidden_neurons,
+numepochs = 100,
+learningrate = 0.1,
+seq_to_seq_unsync = TRUE) # Set to TRUE if sequences are of different lengths
+return(model)
+}
+
+# Define the LOOCV function for RNN
+loocv_rnn <- function(x, y, create_model_func, hidden_neurons) {
+loocv_errors <- numeric(length(y))
+
+for (i in 1:length(y)) {
+# Leave one out
+x_train_loocv <- x[-i,, drop = FALSE]
+y_train_loocv <- y[-i, drop = FALSE]
+
+# Train the RNN model
+model_loocv <- create_model_func(hidden_neurons, x_train_loocv, y_train_loocv)
+
+# Predict the left out sample
+prediction <- predictr(model_loocv, x[i,, drop = FALSE])
+
+# Calculate the error for the left out sample
+loocv_errors[i] <- (y[i, drop = FALSE] - prediction)^2
+}
+
+# Return the mean of the LOOCV errors
+mean(loocv_errors)
+}
+
+# Define the fitness function for the genetic algorithm
+fitness_function_rnn <- function(chromosome, x, y) {
+hidden_neurons <- chromosome[1]
+loocv_error <- loocv_rnn(x, y, create_rnn_model, hidden_neurons)
+return(1 / loocv_error)  # Inverse of mean squared error for optimization
+}
+
+# Run the genetic algorithm with the updated fitness function for RNN
+ga_result_rnn <- ga(
+type = "real-valued",
+fitness = function(chromosome) fitness_function_rnn(chromosome, X_rnn, Y_rnn),
+lower = c(5),   # Lower bounds for the parameters
+upper = c(50),  # Upper bounds for the parameters
+popSize = 50,   # Population size
+maxiter = 100,  # Number of iterations
+run = 50        # Number of runs
+)
+
+# Extract the best solution for RNN
+best_solution_rnn <- ga_result_rnn@solution[which.min(ga_result_rnn@fitness), ]
+
+# Train the final RNN model with the best architecture
+final_model_rnn <- create_rnn_model(best_solution_rnn[1], X_rnn, Y_rnn)
+
+# Evaluate the final RNN model on the test set
+predictions_rnn <- predictr(final_model_rnn, X_rnn)
+
+# Calculate the test loss for RNN
+test_loss_rnn <- mean((Y_rnn - predictions_rnn)^2)
+cat("Test Loss for RNN:", test_loss_rnn, "\n")
+

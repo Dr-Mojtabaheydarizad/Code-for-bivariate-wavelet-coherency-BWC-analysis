@@ -1,0 +1,86 @@
+# Install and load necessary packages
+install.packages(c("GA", "nnet", "readr"))
+
+library(GA)
+library(nnet)
+library(readr)
+
+
+# The path to the data file
+path <- "D:\\Education\\postdoc-Tongji-China\\papers\\Journals\\Arctic isotopes"
+
+ # Set the working directory to the path
+setwd(path)
+
+# Load the data
+data <- read.csv("REYKJAVIK.csv")
+
+# Assuming 'data' has input features named A1 to A15 and the target variable named B
+input_features <- data[, c("A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A13", "A14", "A15")]
+ target_variable <- data[,"B"]
+
+
+# Function to create a DNN model 
+create_dnn_model <- function(input_features, target_variable) {
+
+    model <- nnet(B ~ ., data = data.frame(input_features, B = target_variable), 
+                  size = 5, # Start with a moderate size
+                  decay = 0.1, # Potentially stronger regularization
+                  linout = TRUE, 
+                  maxit = 500) # May need more iterations for DNNs
+    return(model)
+}
+
+# Function to evaluate fitness using LOOCV
+fitness_function <- function(chromosome, input_features, target_variable) {
+    size <- chromosome[1]
+    loocv_errors <- numeric(length(target_variable))
+
+    for (i in seq_along(target_variable)) {
+        training_input <- input_features[-i, , drop = FALSE]
+        training_target <- target_variable[-i]
+        model <- create_dnn_model(training_input, training_target) 
+        prediction <- predict(model, input_features[i, , drop = FALSE])
+        loocv_errors[i] <- mean((prediction - target_variable[i])^2)
+    }
+
+    return(mean(loocv_errors))
+}
+
+# Define parameters for the genetic algorithm
+parameters <- list(
+    size = c(2, 4, 6)
+)
+
+# Genetic Algorithm (with error handling)
+set.seed(123)
+ga_result <- tryCatch(
+    ga(type = "real-valued",
+       fitness = function(chromosome) fitness_function(chromosome, input_features, target_variable),
+       lower = 1, upper = 15,
+       popSize = 20,
+       maxiter = 10,
+       run = 10),
+   error = function(e) {
+       message("Error in GA execution:", e) 
+       return(NULL)
+   }
+)
+
+# Handle potential errors
+if(is.null(ga_result)) {
+   print("GA execution failed. Check error messages for details.")
+} else {
+    # Extract best solution
+    best_solution <- ga_result@solution[which.min(ga_result@fitness), ]
+
+    # Train the final model with the best architecture
+    final_model <- create_dnn_model(input_features, target_variable) 
+}
+
+
+
+# Evaluate the final model on the full dataset
+predictions <- predict(final_model, input_features)
+full_dataset_loss <- mean((predictions - target_variable)^2)
+cat("Full Dataset Loss:", full_dataset_loss, "\n")

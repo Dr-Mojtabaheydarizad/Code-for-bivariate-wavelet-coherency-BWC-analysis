@@ -1,0 +1,44 @@
+# Load necessary libraries
+library(readr)
+library(copula)
+
+# The path to data file
+path <- "D:\\Education\\postdoc-Tongji-China\\papers\\Journals\\Arctic isotopes"
+
+# Set the working directory to the path
+setwd(path)
+
+# Load the data 
+data <- read_csv("REYKJAVIK.csv")
+
+# Extract the studied column/data
+X <- data$t
+Y <- data$d
+
+# Combine 'X' and 'Y' into a matrix
+data_matrix <- cbind(X, Y)
+
+# Transform the data to uniform margins using the empirical CDF
+u <- pobs(data_matrix)
+
+# Define the Gaussian copula with an unknown parameter 'theta'
+gaussian_cop <- normalCopula(dim = 2, dispstr = "un")
+
+# Fit the copula model to the transformed data 'u'
+fit <- fitCopula(gaussian_cop, u, method = "ml")
+
+# Display the estimated parameter 'theta' of the fitted copula model
+cat("Estimated parameter 'theta':", fit@estimate, "\n")
+
+# Calculate conditional probabilities
+# To find P(Y < y | X = x),  the 'pCopula' function can be applied
+# Here 'x' and 'y' are the conditioning and conditioned values respectively
+# Replace 'x_val' and 'y_val' with the actual quantile positions from study data
+x_val <- u[1, 1] # Quantile position of the first value of X
+y_val <- u[1, 2] # Quantile position of the first value of Y
+
+# Calculate the conditional CDF value at 'y_val' given 'x_val'
+cond_cdf_value <- pCopula(c(x_val, y_val), copula = fit@copula)
+
+# Print the conditional CDF value
+cat("Conditional CDF value P(Y < y | X = x):", cond_cdf_value, "\n")

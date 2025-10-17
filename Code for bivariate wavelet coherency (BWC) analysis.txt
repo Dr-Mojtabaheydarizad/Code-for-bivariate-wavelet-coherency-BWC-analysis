@@ -1,0 +1,54 @@
+#Install packages
+install.packages("biwavelet")
+install.packages("readr")
+
+#Load the biwavelet library
+library(biwavelet)
+library(readr)
+
+
+# Load data
+path <- "C:\\Education\\Education\\postdoc-Tongji-China\\papers\\PNAS\\PNAS-1\\Data-storage\\New folder (3)"
+setwd("C:\\Education\\Education\\postdoc-Tongji-China\\papers\\PNAS\\PNAS-1\\Data-storage\\New folder (3)")
+
+z <- read_csv("C:\\Education\\Education\\postdoc-Tongji-China\\papers\\PNAS\\PNAS-1\\Data-storage\\New folder (3)\\REYKJAVIK.csv")
+
+t <- 2:443
+x1 <- z$REYKJAVIK
+y <- z$De
+
+
+# Format data as n x 2 matrix
+y <- cbind(t, y)
+x1 <- cbind(t, x1)
+
+# Compute wavelet coherence
+wtc_result <- wtc(y, x1)
+
+# Print the result
+##print(wtc_result)
+
+# Extract wavelet coherence matrix
+coherence <- wtc_result$rsq
+
+# Compute average wavelet coherence
+avg_coherence <- mean(coherence)
+
+# Compute percentage of significant coherence at 5% significance level
+pct_significant <- 100 * mean(coherence > wtc_result$signif[2])
+
+# Print results
+cat("Average wavelet coherence:", avg_coherence, "\n")
+cat("Percentage of significant coherence at 5% significance level:", pct_significant, "%\n")
+
+# Plot wavelet coherence and make room to the right for the color bar
+old.par <- par(no.readonly=TRUE)
+res <- 300
+width <- 6
+height <- 6
+file_path <- "C:\\Education\\Education\\Upcoming papers\\my_plot.png"
+png(file_path, width = width * res, height = height * res, res = res)
+par(oma = c(0, 0, 0, 1), mar = c(5, 4, 4, 5) + 0.1, pin = c(3,3))
+plot.biwavelet(wtc_result, plot.cb = TRUE, main = "BWC")
+par(old.par)
+dev.off()

@@ -1,0 +1,35 @@
+install.packages("randomForest")
+# Load required libraries
+library(caret)
+library(glmnet)
+library(tidyverse)
+library(readr)
+library(randomForest)
+
+path <- "D:\\Education\\postdoc-Tongji-China\\papers\\Journals\\Arctic isotopes"
+setwd("D:\\Education\\postdoc-Tongji-China\\papers\\Journals\\Arctic isotopes")
+my_data= read_csv("REYKJAVIK.csv")
+
+
+# Remove rows with missing values or NaNs
+my_data <- my_data %>% drop_na()
+
+# Specify the target variables and predictors
+targets <- c("B")
+predictors <- setdiff(names(my_data), targets)
+
+# Check the dimensions of the data
+cat("Number of rows in predictor data:", nrow(my_data[predictors]), "\n")
+cat("Number of rows in target data:", nrow(my_data[targets]), "\n")
+
+# Create a training control object to specify the method for resampling
+ctrl <- trainControl(method = "cv", number = 10)
+
+# Run RFE for each target variable
+rfe_results_list <- lapply(targets, function(target) {
+  rfe_results <- rfe(my_data[predictors], my_data[[target]], sizes = c(1:10), rfeControl = rfeControl(functions = rfFuncs, method = "cv", number = 10))
+  return(rfe_results)
+})
+
+# Print the results
+rfe_results_list
